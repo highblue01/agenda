@@ -17,7 +17,7 @@
   --bg:#F6F1E8;--card:#FBF8F2;--text:#2A251E;--muted:#6E6557;--line:#E7DFD1;--line2:#E0D7C7;
   --accent:#8A3B12;--accent-soft:#F3E2D6;--danger:#A3361F;--danger-soft:#F6D9D2;
   --warn:#7A4E0B;--warn-soft:#F3E2C4;--ok:#4F6F3A;--ok-soft:#DCE6D3;--dot:#C9BBA4;
-  --p1:#A3361F;--p2:#B8741A;--p3:#7C8BA0;--radius:16px;
+  --p1:#B42318;--p2:#B45309;--p3:#4B6584;--radius:16px;
   --pill:#2A251E;--pill-ic:#CFC6B6;--pill-on:#F6F1E8;--pill-on-ic:#2A251E;
   --serif:Fraunces,Georgia,"Times New Roman",serif;--sans:Inter,system-ui,-apple-system,Roboto,sans-serif;
 }
@@ -26,6 +26,7 @@
   --accent:#E0915F;--accent-soft:#3A2A20;--danger:#E57A63;--danger-soft:#3E2620;
   --warn:#E3B566;--warn-soft:#3A301D;--ok:#97BD78;--ok-soft:#28331F;--dot:#5A5145;
   --pill:#3A342C;--pill-ic:#CFC6B6;--pill-on:#EFE8DC;--pill-on-ic:#1C1915;
+  --p1:#F0705A;--p2:#F2A33A;--p3:#8FA8C8;
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0}
@@ -169,6 +170,14 @@ textarea{min-height:80px;resize:vertical}
 .act-main{display:flex;align-items:center;gap:10px;padding:11px 8px 11px 12px}
 .act-main .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:3px}
 .act.done{opacity:.7}
+.act{border-left:6px solid var(--p3)}
+.act.p1{border-left-color:var(--p1)}.act.p2{border-left-color:var(--p2)}
+.act.p1 .act-main>.chk{border-color:var(--p1)}.act.p2 .act-main>.chk{border-color:var(--p2)}.act.p3 .act-main>.chk{border-color:var(--p3)}
+.act.done{border-left-color:var(--line2)}
+.pbadge{display:inline-grid;place-items:center;min-width:30px;height:21px;padding:0 6px;border-radius:7px;font-size:12px;font-weight:800;color:var(--bg);background:var(--p3)}
+.pbadge.p1{background:var(--p1)}.pbadge.p2{background:var(--p2)}
+.prio-head{display:flex;align-items:center;gap:8px;margin:14px 2px 8px;font-family:var(--serif);font-size:18px;font-weight:600}
+.prio-head .meta{font-family:var(--sans)}
 .subs{padding:0 12px 10px 48px;border-top:1px dashed var(--line)}
 .sub{display:flex;align-items:center;gap:9px;padding:7px 0}
 .subadd input{padding:7px 10px;font-size:14px;margin-top:4px;background:var(--bg)}
@@ -187,6 +196,10 @@ textarea{min-height:80px;resize:vertical}
 .day.sel{outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-soft)}
 .day i{display:flex;gap:2px;height:6px}
 .day i b{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.evday .evdh{font-size:12.5px;font-weight:700;color:var(--muted);padding:12px 0 0;border-top:1px solid var(--line);margin-top:4px}
+.evlist .evday:first-child .evdh{border-top:0;margin-top:0;padding-top:4px}
+.evday.sel .evdh{color:var(--accent)}
+.evday .row{border-bottom:0}
 .evrow .evtime{width:64px;flex:none;font-size:13px;font-weight:700;color:var(--accent)}
 
 /* Noël */
@@ -220,6 +233,9 @@ textarea{min-height:80px;resize:vertical}
 .tile.on{background:var(--ok);border:1.5px solid var(--ok);color:var(--bg)}
 .tile.on .tstate{color:var(--bg);opacity:.9;font-weight:600}
 .tile .icon{position:absolute;top:4px;right:2px}
+.tile{-webkit-touch-callout:none;touch-action:manipulation;transition:transform .12s,box-shadow .12s}
+.tile.dragging{transform:scale(1.06);box-shadow:0 10px 26px rgba(42,37,30,.3);z-index:2}
+.tiles.sorting .tile:not(.dragging){opacity:.7}
 .tile.on .icon{color:var(--bg)}
 
 .banner{background:var(--warn-soft);color:var(--warn);border-radius:14px;padding:10px 12px;font-size:13.5px;font-weight:600;margin:0 4px 14px;cursor:pointer}
@@ -260,7 +276,7 @@ textarea{min-height:80px;resize:vertical}
 'use strict';
 /* ============ Base ============ */
 const KEY = 'agenda_perso_data';      // clé distincte de Carnet muscu (même domaine GitHub Pages)
-const APP_VERSION = '1.2';
+const APP_VERSION = '1.3';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -592,8 +608,7 @@ VIEWS.noel = () => {
   const ok = G.filter(g => g.status === 'achete').length;
   let h = `<section class="card"><h2>${G.length} cadeau${G.length > 1 ? 'x' : ''} · ${P.length} personne${P.length > 1 ? 's' : ''}</h2>
     <div class="meta">${ok}/${G.length} acheté${ok > 1 ? 's' : ''}</div>
-    <div class="progress"><div style="width:${G.length ? Math.round(ok / G.length * 100) : 0}%"></div></div></section>
-    <div class="btns"><button class="btn" data-act="person-new">＋ Personne</button><button class="btn primary" data-act="gift-new">＋ Cadeau</button></div>`;
+    <div class="progress"><div style="width:${G.length ? Math.round(ok / G.length * 100) : 0}%"></div></div></section>`;
   if (!P.length) h += `<section class="card">${empty('Commence par ajouter les personnes à qui tu veux offrir quelque chose.')}</section>`;
   const giftRow = g => `<div class="row">
       <div class="grow" data-act="gift-edit" data-id="${g.id}"><div class="label">${esc(g.title)}</div>
@@ -608,6 +623,7 @@ VIEWS.noel = () => {
   }
   const orphans = G.filter(g => !find(P, g.personId));
   if (orphans.length) h += `<section class="card"><h2>Sans destinataire</h2>${orphans.map(giftRow).join('')}</section>`;
+  h += `<div class="btns" style="margin-top:4px"><button class="btn" data-act="person-new">＋ Personne</button><button class="btn primary" data-act="gift-new">＋ Cadeau</button></div>`;
   return h;
 };
 
@@ -645,18 +661,27 @@ VIEWS.cal = () => {
     g += `<button class="day ${d.getMonth() !== mo ? 'out' : ''} ${s === ts ? 'today' : ''} ${s === UI.calSel ? 'sel' : ''}" data-act="cal-day" data-d="${s}">
       <span>${d.getDate()}</span><i>${'<b></b>'.repeat(Math.min(n, 3))}</i></button>`;
   }
-  const evs = (byDate[UI.calSel] || []).sort(evSort);
-  const sd = parseYmd(UI.calSel);
+  const evRow = e => `<div class="row evrow" data-act="event-edit" data-id="${e.id}"><div class="evtime">${e.time || 'Journée'}${e.end ? `<div class="meta">→ ${e.end}</div>` : ''}</div>
+        <div class="grow"><div class="label">${esc(e.title)}</div>${e.place ? `<div class="meta"><span class="ib">${ic('pin', 13, 2)}${esc(e.place)}</span></div>` : ''}${e.note ? `<div class="meta">${esc(e.note.split('\n')[0])}</div>` : ''}</div></div>`;
+  const dayLabel = d => { const r = relDay(d); return cap(r) + (['Aujourd\'hui', 'Demain', 'Hier'].includes(r) ? ' · ' + fmtDate(d) : ''); };
+  const groups = list => { const by = {}; list.forEach(e => (by[e.date] = by[e.date] || []).push(e));
+    return '<div class="evlist">' + Object.keys(by).map(d => `<div class="evday ${d === UI.calSel ? 'sel' : ''}" id="evd-${d}"><div class="evdh">${dayLabel(d)}</div>${by[d].map(evRow).join('')}</div>`).join('') + '</div>'; };
+  const up = S.events.filter(e => e.date >= ts).sort(evSort);
+  const past = S.events.filter(e => e.date < ts).sort(evSort).reverse();
+  const selEmpty = !(byDate[UI.calSel] || []).length;
   return `<section class="card">
     <div class="calhead"><button class="icon" data-act="cal-shift" data-v="-1">‹</button><h2>${MOIS[mo]} ${y}</h2>
       <button class="icon" data-act="cal-shift" data-v="1">›</button><button class="btn small" data-act="cal-today">Auj.</button></div>
     <div id="calgrid">${g}</div></section>
-    <section class="card"><h2>${JOURS_L[sd.getDay()].replace(/^./, c => c.toUpperCase())} ${sd.getDate()} ${MOIS[sd.getMonth()]}
-      <button class="link" data-act="event-new">＋ RDV</button></h2>
-      ${evs.map(e => `<div class="row evrow" data-act="event-edit" data-id="${e.id}"><div class="evtime">${e.time || 'Journée'}${e.end ? `<div class="meta">→ ${e.end}</div>` : ''}</div>
-        <div class="grow"><div class="label">${esc(e.title)}</div>${e.place ? `<div class="meta"><span class="ib">${ic('pin', 13, 2)}${esc(e.place)}</span></div>` : ''}${e.note ? `<div class="meta">${esc(e.note.split('\n')[0])}</div>` : ''}</div></div>`).join('') || empty('Aucun RDV ce jour')}</section>`;
+    <section class="card"><h2>RDV à venir <span class="count">${up.length}</span>
+      <button class="link" data-act="event-new">＋ RDV${UI.calSel !== ts ? ' le ' + fmtDate(UI.calSel).replace(/^\S+ /, '') : ''}</button></h2>
+      ${selEmpty && UI.calSel !== ts ? `<div class="hint">Rien le ${fmtDate(UI.calSel)}.</div>` : ''}
+      ${up.length ? groups(up) : empty('Aucun RDV à venir')}</section>
+    ${past.length ? `<button class="section-toggle" data-act="toggle-past">${UI.showPast ? '▾' : '▸'} RDV passés (${past.length})</button>
+      ${UI.showPast ? `<section class="card faded">${groups(past)}</section>` : ''}` : ''}`;
 };
 AFTER.cal = () => {
+  if (UI.calScroll) { UI.calScroll = false; const t = $('#evd-' + UI.calSel); if (t) t.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   const g = $('#calgrid'); let x0 = null, y0 = null;
   g.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   g.addEventListener('touchend', e => {
@@ -668,12 +693,13 @@ AFTER.cal = () => {
 function shiftMonth(n) { const m = UI.calMonth; UI.calMonth = new Date(m.getFullYear(), m.getMonth() + n, 1); render(); }
 
 /* ---- Actions ---- */
+const PRIO_L = { 1: 'Urgent', 2: 'Normal', 3: 'Un jour' };
 function actionCard(a) {
   const open = UI.actOpen[a.id];
   return `<div class="act p${a.prio} ${a.done ? 'done' : ''}" id="act-${a.id}">
     <div class="act-main"><button class="chk ${a.done ? 'on' : ''}" data-act="action-toggle" data-id="${a.id}" aria-label="Terminé"></button>
       <div class="grow" data-act="action-expand" data-id="${a.id}"><div class="label">${esc(a.title)}</div>
-        <div class="meta"><span class="pill ${a.prio === 1 ? 'red' : a.prio === 2 ? 'orange' : ''}">P${a.prio}</span>${dueBadge(a)}${subProg(a)}${a.note ? `<span class="meta">${ic('note', 14, 2)}</span>` : ''}
+        <div class="meta"><span class="pbadge p${a.prio}">P${a.prio}</span>${dueBadge(a)}${subProg(a)}${a.note ? `<span class="meta">${ic('note', 14, 2)}</span>` : ''}
         <span class="meta">${open ? '▴' : '▾'}</span></div></div>
       <button class="icon" data-act="action-edit" data-id="${a.id}" aria-label="Modifier">${ic('edit', 18)}</button></div>
     ${open ? `<div class="subs">
@@ -692,7 +718,10 @@ VIEWS.actions = () => {
       ${seg('new-prio', [[1, '1'], [2, '2'], [3, '3']], UI.newPrio, false, 'mini')}<button class="btn primary">＋</button></form>
     <div class="chips filters">${[[0, `Toutes ${open.length}`], [1, `P1 ${cnt(1)}`], [2, `P2 ${cnt(2)}`], [3, `P3 ${cnt(3)}`]].map(([v, l]) =>
       `<button class="chip ${UI.actFilter === v ? 'on' : ''}" data-act="act-filter" data-v="${v}">${l}</button>`).join('')}</div>
-    ${list.map(actionCard).join('') || `<section class="card">${empty('Aucune action ici')}</section>`}
+    ${list.length ? (UI.actFilter ? list.map(actionCard).join('') : [1, 2, 3].map(pr => {
+        const l = list.filter(a => a.prio === pr); if (!l.length) return '';
+        return `<div class="prio-head"><span class="pbadge p${pr}">P${pr}</span>${PRIO_L[pr]}<span class="meta">${l.length}</span></div>${l.map(actionCard).join('')}`;
+      }).join('')) : `<section class="card">${empty('Aucune action ici')}</section>`}
     ${done.length ? `<button class="section-toggle" data-act="toggle-done">${UI.showDone ? '▾' : '▸'} Terminées (${done.length})</button>
       ${UI.showDone ? done.map(actionCard).join('') + `<button class="btn danger block" data-act="clear-done" style="margin-top:6px">Effacer les actions terminées</button>` : ''}` : ''}`;
 };
@@ -777,14 +806,15 @@ $('#viewer-cap').addEventListener('change', e => { const p = find(S.photos, UI.v
 $('#viewer-cat').addEventListener('change', e => { const p = find(S.photos, UI.viewer?.ids[UI.viewer.i]); if (p) { p.cat = e.target.value || null; save(); toast('Catégorie modifiée'); } });
 
 /* ---- Objets à rapporter : VB + RDV ---- */
+const vbSorted = () => [...S.vb].sort((a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || a.name.localeCompare(b.name, 'fr'));
 function vVB() {
   const n = S.vb.filter(v => v.atVB).length;
-  const list = [...S.vb].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const list = vbSorted();
   return `<form class="addbar" data-form="vb-add"><input id="vb-input" placeholder="Ajouter un objet (serviette…)" autocomplete="off" enterkeyhint="done"><button class="btn primary">＋</button></form>
-    ${S.vb.length ? `<div class="hint" style="margin:0 2px 8px"><b>${n}/${S.vb.length}</b> à VB · touche un objet pour changer son état.</div>
+    ${S.vb.length ? `<div class="hint" style="margin:0 2px 8px"><b>${n}/${S.vb.length}</b> à VB · touche pour changer l’état, appui long pour déplacer.</div>
       <div class="tiles">${list.map(v => `<div class="tile ${v.atVB ? 'on' : ''}" data-act="vb-toggle" data-id="${v.id}">
         <span class="tname">${esc(v.name)}</span>
-        <span class="tstate">${v.atVB ? `✓ À VB${v.since ? ' depuis ' + relDay(v.since).toLowerCase() : ''}` : 'Pas à VB'}</span>
+        <span class="tstate">${v.atVB ? '✓ À VB' : 'Pas à VB'}</span>
         <button class="icon sm" data-act="vb-edit" data-id="${v.id}" aria-label="Modifier">${ic('more', 18, 2)}</button></div>`).join('')}</div>`
       : `<section class="card">${empty('Liste les objets que tu gardes d’habitude à VB. Ceux qui y sont actuellement seront mis en valeur.')}</section>`}`;
 }
@@ -802,6 +832,34 @@ VIEWS.vb = () => `<div class="seg" id="obj-seg" style="margin-bottom:12px">
     <button type="button" data-act="obj-tab" data-v="vb" class="${UI.objTab === 'vb' ? 'on' : ''}">VB</button>
     <button type="button" data-act="obj-tab" data-v="rdv" class="${UI.objTab === 'rdv' ? 'on' : ''}">RDV${S.rdv.filter(r => !r.done).length ? ` · ${S.rdv.filter(r => !r.done).length}` : ''}</button></div>
   ${UI.objTab === 'rdv' ? vRDV() : vVB()}`;
+
+AFTER.vb = () => {
+  const grid = $('.tiles'); if (!grid) return;
+  let timer = null, drag = null, sx = 0, sy = 0, block = false;
+  grid.addEventListener('contextmenu', e => e.preventDefault());
+  grid.addEventListener('pointerdown', e => {
+    const t = e.target.closest('.tile'); if (!t || e.target.closest('.icon')) return;
+    sx = e.clientX; sy = e.clientY;
+    timer = setTimeout(() => { drag = t; t.classList.add('dragging'); grid.classList.add('sorting'); try { navigator.vibrate(25); } catch (_) {} }, 450);
+  });
+  grid.addEventListener('pointermove', e => {
+    if (!drag) { if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { clearTimeout(timer); timer = null; } return; }
+    e.preventDefault();
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tile');
+    if (!over || over === drag || over.parentElement !== grid) return;
+    const tiles = [...grid.children];
+    grid.insertBefore(drag, tiles.indexOf(drag) < tiles.indexOf(over) ? over.nextSibling : over);
+  });
+  grid.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
+  const end = () => {
+    clearTimeout(timer); timer = null; if (!drag) return;
+    drag.classList.remove('dragging'); grid.classList.remove('sorting'); drag = null; block = true;
+    [...grid.children].forEach((el, k) => { const v = find(S.vb, el.dataset.id); if (v) v.order = k; });
+    save(); setTimeout(() => { block = false; }, 350);
+  };
+  grid.addEventListener('pointerup', end); grid.addEventListener('pointercancel', end);
+  grid.addEventListener('click', e => { if (block) { e.stopPropagation(); e.preventDefault(); block = false; } }, true);
+};
 
 /* ============ ACTIONS (clics) ============ */
 const ACT = {};
@@ -924,8 +982,9 @@ ACT['reg-toggle'] = (el, id) => {
 };
 
 /* Calendrier */
+ACT['toggle-past'] = () => { UI.showPast = !UI.showPast; render(); };
 ACT['cal-day'] = el => {
-  UI.calSel = el.dataset.d; const d = parseYmd(UI.calSel);
+  UI.calSel = el.dataset.d; UI.calScroll = true; const d = parseYmd(UI.calSel);
   if (d.getMonth() !== UI.calMonth.getMonth()) UI.calMonth = new Date(d.getFullYear(), d.getMonth(), 1);
   render();
 };
@@ -1030,7 +1089,7 @@ ACT['cats-save'] = () => { saveCatNames(); save(); closeSheet(); render(); };
 
 /* VB */
 ACT['vb-toggle'] = (el, id) => {
-  const v = find(S.vb, id); v.atVB = !v.atVB; v.since = v.atVB ? ymd(today()) : null;
+  const v = find(S.vb, id); v.atVB = !v.atVB;
   save(); render(); if (UI.tab === 'home') toast(`« ${v.name} » est à VB`);
 };
 ACT['vb-edit'] = (el, id) => {
@@ -1145,7 +1204,8 @@ FORMS['rdv-add'] = () => {
 FORMS['vb-add'] = () => {
   const n = val('#vb-input'); if (!n) return;
   if (S.vb.some(v => norm(v.name) === norm(n))) return toast('Déjà dans la liste');
-  S.vb.push({ id: uid(), name: n.charAt(0).toUpperCase() + n.slice(1), atVB: true, since: ymd(today()) });
+  vbSorted().forEach((v, i) => v.order = i);
+  S.vb.push({ id: uid(), name: n.charAt(0).toUpperCase() + n.slice(1), atVB: true, order: S.vb.length });
   save(); render(); $('#vb-input').focus();
 };
 

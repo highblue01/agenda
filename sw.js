@@ -1,6 +1,6 @@
 // Service worker : fonctionne hors ligne. Les données (localStorage + IndexedDB) ne sont jamais touchées.
 // Pour publier une mise à jour, change le numéro de version ci-dessous.
-const CACHE = 'agenda-perso-v3';
+const CACHE = 'agenda-perso-v4';
 const FONTS = 'agenda-fonts';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
