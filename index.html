@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#1C1915" media="(prefers-color-scheme: dark)">
 <title>Agenda perso</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192-v2.png">
+<link rel="apple-touch-icon" href="icon-192-v2.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -211,6 +211,8 @@ textarea{min-height:80px;resize:vertical}
 .progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:8px}
 .progress div{height:100%;background:var(--ok);border-radius:99px}
 .gstat{border:0;cursor:pointer}
+.card.pdone{opacity:.7;padding-top:9px;padding-bottom:9px}
+.card.pdone h2>span[data-act]{text-decoration:line-through;color:var(--muted)}
 
 /* Photos */
 .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
@@ -281,7 +283,7 @@ textarea{min-height:80px;resize:vertical}
 'use strict';
 /* ============ Base ============ */
 const KEY = 'agenda_perso_data';      // clé distincte de Carnet muscu (même domaine GitHub Pages)
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -657,20 +659,24 @@ function vNoel() {
   const P = S.noel.people, G = S.noel.gifts;
   const ok = G.filter(g => g.status === 'achete').length;
   let h = `<section class="card"><h2>${G.length} cadeau${G.length > 1 ? 'x' : ''} · ${P.length} personne${P.length > 1 ? 's' : ''}</h2>
-    <div class="meta">${ok}/${G.length} acheté${ok > 1 ? 's' : ''}</div>
+    <div class="meta">${ok}/${G.length} acheté${ok > 1 ? 's' : ''}${P.length ? ` · terminé pour ${P.filter(p => p.done).length}/${P.length}` : ''}</div>
     <div class="progress"><div style="width:${G.length ? Math.round(ok / G.length * 100) : 0}%"></div></div></section>`;
   if (!P.length) h += `<section class="card">${empty('Commence par ajouter les personnes à qui tu veux offrir quelque chose.')}</section>`;
   const giftRow = g => `<div class="row">
       <div class="grow" data-act="gift-edit" data-id="${g.id}"><div class="label">${esc(g.title)}</div>
       ${g.note ? `<div class="meta">${esc(g.note.split('\n')[0]).slice(0, 60)}</div>` : ''}</div>
       <button class="pill gstat ${GSTAT[g.status][1]}" data-act="gift-cycle" data-id="${g.id}">${GSTAT[g.status][0]}</button></div>`;
-  for (const p of [...P].sort((a, b) => a.name.localeCompare(b.name, 'fr'))) {
+  const sorted = [...P].sort((a, b) => (!!a.done - !!b.done) || a.name.localeCompare(b.name, 'fr'));
+  sorted.forEach((p, k) => {
     const pg = G.filter(g => g.personId === p.id).sort((a, b) => GORDER.indexOf(a.status) - GORDER.indexOf(b.status));
-    h += `<section class="card"><h2><span data-act="person-edit" data-id="${p.id}">${esc(p.name)}</span>
+    if (p.done && (k === 0 || !sorted[k - 1].done)) h += `<div class="prio-head" style="color:var(--muted)">Terminé<span class="meta">${P.filter(x => x.done).length}</span></div>`;
+    h += `<section class="card ${p.done ? 'pdone' : ''}"><h2><button class="chk sm ${p.done ? 'on' : ''}" data-act="person-done" data-id="${p.id}" aria-label="${p.done ? 'Rouvrir' : 'Terminé pour cette personne'}"></button>
+      <span data-act="person-edit" data-id="${p.id}">${esc(p.name)}</span>
       <span class="person-total">${pg.length ? `${pg.filter(g => g.status === 'achete').length}/${pg.length}` : ''}</span>
-      <button class="link" data-act="gift-new" data-person="${p.id}">＋ cadeau</button></h2>
-      ${pg.map(giftRow).join('') || empty('Pas encore d’idée')}</section>`;
-  }
+      ${p.done ? '' : `<button class="link" data-act="gift-new" data-person="${p.id}">＋ cadeau</button>`}</h2>
+      ${p.done ? (pg.length ? `<div class="meta" style="padding-left:32px">${esc(pg.map(g => g.title).join(', '))}</div>` : '')
+        : (pg.map(giftRow).join('') || empty('Pas encore d’idée'))}</section>`;
+  });
   const orphans = G.filter(g => !find(P, g.personId));
   if (orphans.length) h += `<section class="card"><h2>Sans destinataire</h2>${orphans.map(giftRow).join('')}</section>`;
   h += `<div class="btns" style="margin-top:4px"><button class="btn" data-act="person-new">＋ Personne</button><button class="btn primary" data-act="gift-new">＋ Cadeau</button></div>`;
@@ -962,6 +968,7 @@ function personSheet(p) {
 }
 ACT['person-new'] = () => personSheet(null);
 ACT['person-edit'] = (el, id) => personSheet(find(S.noel.people, id));
+ACT['person-done'] = (el, id) => { const p = find(S.noel.people, id); p.done = !p.done; if (p.done) toast(`${p.name} : terminé ✓`); save(); render(); };
 ACT['person-save'] = () => {
   const n = val('#f-name'); if (!n) return toast('Nom vide');
   if (sheetCtx.id) find(S.noel.people, sheetCtx.id).name = n; else S.noel.people.push({ id: uid(), name: n });
