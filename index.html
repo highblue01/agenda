@@ -76,6 +76,11 @@ nav .badge{position:absolute;top:0;right:-1px;background:var(--danger);color:#ff
 .tag.p1{background:var(--danger-soft);color:var(--danger)}
 .tag.course{background:var(--warn-soft);color:var(--warn)}
 .tag.reg{background:var(--ok-soft);color:var(--ok)}
+.tag.wait{background:var(--line);color:var(--muted)}
+.bullet.wait{background:var(--dot)}
+.wbtn{opacity:.4}
+.wbtn.on{opacity:1;color:var(--accent);background:var(--accent-soft)}
+.act.waiting .act-main .label{color:var(--muted)}
 .timeline{border-left:2px solid var(--line2);margin-left:6px;padding-left:16px}
 .tl{position:relative;padding:5px 0 10px;cursor:pointer}
 .tl::before{content:"";position:absolute;left:-23px;top:10px;width:10px;height:10px;border-radius:50%;background:var(--dot)}
@@ -276,7 +281,7 @@ textarea{min-height:80px;resize:vertical}
 'use strict';
 /* ============ Base ============ */
 const KEY = 'agenda_perso_data';      // clé distincte de Carnet muscu (même domaine GitHub Pages)
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -311,6 +316,8 @@ const ICONS = {
   noel: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18M12 9v12"/><path d="M12 9c-1.5-4-6-4-6-1.5S10 9 12 9c2 0 6 1 6-1.5S13.5 5 12 9z"/>',
   photos: '<path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13.5" r="3.5"/>',
   vb: '<path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 10h8"/><path d="M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>',
+  cake: '<path d="M4 21h16"/><path d="M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7"/><path d="M5 16c1.5 0 1.5-1 3.5-1s2 1 3.5 1 1.5-1 3.5-1 2 1 3.5 1"/><path d="M12 12V9"/><path d="M12 6.5c.8 0 1.2-.6 1.2-1.3S12 3 12 3s-1.2 1.5-1.2 2.2.4 1.3 1.2 1.3z"/>',
+  wait: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
   flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.6 2-4.6.3 1.6 1.2 2.6 2.2 2.6C11 8.5 11 5.5 12 3z"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
   pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
@@ -327,7 +334,7 @@ const nowHM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d
 
 function defaults() {
   return { courses: [], noel: { people: [], gifts: [] }, regs: [], events: [], actions: [],
-    photoCats: [{ id: uid(), name: 'Pense-bêtes' }], photos: [], vb: [], rdv: [], hiddenTabs: [], lastBackup: null };
+    photoCats: [{ id: uid(), name: 'Pense-bêtes' }], photos: [], vb: [], rdv: [], bdays: [], hiddenTabs: [], lastBackup: null };
 }
 let S;
 try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = defaults(); }
@@ -335,6 +342,7 @@ function migrate() {
   S.noel.gifts.forEach(g => { if (g.status !== 'idee') g.status = 'achete'; delete g.price; });
   if (!Array.isArray(S.hiddenTabs)) S.hiddenTabs = [];
   if (!Array.isArray(S.rdv)) S.rdv = [];
+  if (!Array.isArray(S.bdays)) S.bdays = [];
 }
 migrate();
 const shown = t => t === 'home' || !S.hiddenTabs.includes(t);
@@ -344,7 +352,7 @@ function save() {
 }
 
 const UI = { tab: 'home', calMonth: null, calSel: ymd(today()), actFilter: 0, actOpen: {}, showDone: false,
-  courseSel: null, courseQ: '', newPrio: 2, photoCat: 'all', viewer: null, objTab: 'vb' };
+  courseSel: null, courseQ: '', newPrio: 2, photoCat: 'all', viewer: null, objTab: 'vb', giftTab: 'noel' };
 UI.calMonth = new Date(today().getFullYear(), today().getMonth(), 1);
 
 /* ============ IndexedDB (photos) ============ */
@@ -369,9 +377,9 @@ const thumbCache = new Map();
 
 /* ============ Navigation & historique (bouton retour Android) ============ */
 const TABS = [['home', 'Accueil'], ['actions', 'Actions'], ['courses', 'Courses'], ['regs', 'Tâches régulières'],
-  ['cal', 'Agenda'], ['noel', 'Noël'], ['photos', 'Photos'], ['vb', 'Objets VB / RDV']];
+  ['cal', 'Agenda'], ['noel', 'Cadeaux (Noël / anniversaires)'], ['photos', 'Photos'], ['vb', 'Objets VB / RDV']];
 const TITLES = { home: 'Accueil', actions: 'Actions', courses: 'Liste de courses', regs: 'Tâches régulières',
-  cal: 'Calendrier', noel: 'Liste de Noël', photos: 'Photos', vb: 'Objets à rapporter' };
+  cal: 'Calendrier', noel: 'Cadeaux', photos: 'Photos', vb: 'Objets à rapporter' };
 let tabEntry = false, ignorePop = 0;
 
 function go(tab, fromPop) {
@@ -393,7 +401,7 @@ window.addEventListener('popstate', () => {
 });
 
 function renderNav() {
-  const p1 = S.actions.filter(a => !a.done && a.prio === 1).length;
+  const p1 = S.actions.filter(a => !a.done && a.prio === 1 && !a.waiting).length;
   const regDue = S.regs.filter(r => regState(r).due).length;
   const urg = S.courses.filter(c => !c.done && c.urgent).length;
   const badges = { actions: p1, regs: regDue, courses: urg };
@@ -508,7 +516,7 @@ function dueBadge(a) {
   return `<span class="pill grey">${relDay(a.due)}</span>`;
 }
 const subProg = a => a.subs && a.subs.length ? `<span class="meta">${a.subs.filter(s => s.done).length}/${a.subs.length} sous-tâches</span>` : '';
-const sortActions = (a, b) => (a.prio - b.prio) || ((a.due || '9999') .localeCompare(b.due || '9999')) || (a.created - b.created);
+const sortActions = (a, b) => (a.prio - b.prio) || (!!a.waiting - !!b.waiting) || ((a.due || '9999') .localeCompare(b.due || '9999')) || (a.created - b.created);
 
 function backupBanner() {
   const n = S.courses.length + S.actions.length + S.events.length + S.regs.length + S.vb.length + S.noel.gifts.length + S.photos.length;
@@ -524,7 +532,8 @@ const VIEWS = {}, AFTER = {};
 /* ---- Accueil ---- */
 VIEWS.home = () => {
   let h = backupBanner();
-  const p1 = shown('actions') ? S.actions.filter(a => !a.done && a.prio === 1).sort(sortActions) : [];
+  const p1all = shown('actions') ? S.actions.filter(a => !a.done && a.prio === 1).sort(sortActions) : [];
+  const p1 = p1all.filter(a => !a.waiting), p1w = p1all.filter(a => a.waiting);
   const cu = shown('courses') ? S.courses.filter(c => !c.done && c.urgent).sort((a, b) => a.added - b.added) : [];
   const regs = shown('regs') ? S.regs.map(r => ({ r, st: regState(r) })).filter(x => x.st.due) : [];
   const actMeta = a => {
@@ -542,10 +551,22 @@ VIEWS.home = () => {
       <div class="grow label" style="font-weight:500">${esc(c.name)}${c.qty ? ` <span class="meta" style="font-weight:400">· ${esc(c.qty)}</span>` : ''}</div><span class="tag course">Course</span></div>`),
     ...regs.map(x => `<div class="li" data-act="goto" data-tab="regs"><span class="bullet reg"></span>
       <div class="grow"><div class="label" style="font-weight:500">${esc(x.r.title)}</div>${x.st.overdue ? `<div class="meta red">En retard · prévu ${fmtDate(x.st.occ)}</div>` : ''}</div><span class="tag reg">Régulière</span></div>`),
+    ...p1w.map(a => `<div class="li" data-act="action-goto" data-id="${a.id}"><span class="bullet wait"></span>
+      <div class="grow"><div class="label" style="font-weight:500;color:var(--muted)">${esc(a.title)}</div>${actMeta(a)}</div><span class="tag wait">En attente</span></div>`),
   ];
+  const nTodo = rows.length - p1w.length;
   if (shown('actions') || shown('courses') || shown('regs'))
-    h += `<section class="jsec"><div class="jhead"><h2>Aujourd’hui</h2><span class="meta">${rows.length} à faire</span></div>
+    h += `<section class="jsec"><div class="jhead"><h2>Aujourd’hui</h2><span class="meta">${nTodo} à faire${p1w.length ? ` · ${p1w.length} en attente` : ''}</span></div>
       ${rows.join('') || '<div class="li empty">Rien à faire aujourd’hui.</div>'}</section>`;
+
+  if (shown('noel')) {
+    const soon = S.bdays.map(b => ({ b, i: bdayInfo(b) })).filter(x => x.i.n <= 14).sort((x, y) => x.i.n - y.i.n);
+    if (soon.length) h += `<div class="vbcard" data-act="bday-goto" style="margin-bottom:22px"><span class="vbic" style="background:var(--accent-soft);color:var(--accent)">${ic('cake', 18, 2)}</span>
+      <div class="grow"><div class="meta" style="font-weight:600">Anniversaire${soon.length > 1 ? 's' : ''} à venir</div>
+      ${soon.map(({ b, i }) => { const bought = bdayGifts(b, i).some(g => g.status === 'achete');
+        return `<div class="label" style="font-weight:500">${esc(b.name)} <span class="meta">· ${inDays(i.n)}${i.n > 1 ? ' (' + fmtDate(i.ds) + ')' : ''} · <span class="${bought ? '' : 'orange'}">${bought ? 'cadeau acheté' : 'cadeau à trouver'}</span></span></div>`; }).join('')}</div>
+      <span class="meta">${ic('chev', 18, 2)}</span></div>`;
+  }
 
   if (shown('cal')) {
     const ev = upcomingEvents(3);
@@ -603,7 +624,36 @@ AFTER.courses = () => {
 /* ---- Noël ---- */
 const GSTAT = { idee: ['Idée', 'grey'], achete: ['Acheté', 'green'] };
 const GORDER = ['idee', 'achete'];
-VIEWS.noel = () => {
+function bdayInfo(b) {
+  const t = today();
+  for (const y of [t.getFullYear(), t.getFullYear() + 1]) {
+    const d = new Date(y, b.month - 1, Math.min(b.day, daysInMonth(y, b.month - 1)));
+    if (d >= t) return { d, ds: ymd(d), n: Math.round((d - t) / 864e5), age: b.year ? y - b.year : null };
+  }
+}
+const inDays = n => n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} j`;
+// Les cadeaux achetés pour un anniversaire passé sont masqués ; les idées restent.
+const bdayGifts = (b, i) => (b.gifts || []).filter(g => g.status === 'idee' || !g.boughtFor || g.boughtFor >= i.ds);
+function vAnniv() {
+  const list = S.bdays.map(b => ({ b, i: bdayInfo(b) })).sort((x, y) => x.i.n - y.i.n);
+  let h = list.length ? '' : `<section class="card">${empty('Ajoute les anniversaires à ne pas oublier, avec tes idées de cadeaux.')}</section>`;
+  for (const { b, i } of list) {
+    const gs = bdayGifts(b, i), soon = i.n <= 14;
+    h += `<section class="card"><h2><span data-act="bday-edit" data-id="${b.id}">${esc(b.name)}</span>
+      <span class="person-total">${gs.length ? `${gs.filter(g => g.status === 'achete').length}/${gs.length}` : ''}</span>
+      <button class="link" data-act="bgift-new" data-id="${b.id}">＋ cadeau</button></h2>
+      <div class="meta" style="margin-bottom:4px">${cap(fmtDate(i.ds))} · <span class="${soon ? 'orange' : ''}" style="${soon ? 'font-weight:700' : ''}">${inDays(i.n)}</span>${i.age !== null ? ` · ${i.age} ans` : ''}</div>
+      ${gs.map(g => `<div class="row"><div class="grow" data-act="bgift-edit" data-id="${b.id}" data-gid="${g.id}"><div class="label">${esc(g.title)}</div>
+        ${g.note ? `<div class="meta">${esc(g.note.split('\n')[0]).slice(0, 60)}</div>` : ''}</div>
+        <button class="pill gstat ${GSTAT[g.status][1]}" data-act="bgift-cycle" data-id="${b.id}" data-gid="${g.id}">${GSTAT[g.status][0]}</button></div>`).join('') || empty('Pas encore d’idée')}</section>`;
+  }
+  return h + `<button class="btn primary block" data-act="bday-new" style="margin-top:4px">＋ Anniversaire</button>`;
+}
+VIEWS.noel = () => `<div class="seg" style="margin-bottom:12px">
+    <button type="button" data-act="gift-tab" data-v="noel" class="${UI.giftTab === 'noel' ? 'on' : ''}">Noël</button>
+    <button type="button" data-act="gift-tab" data-v="anniv" class="${UI.giftTab === 'anniv' ? 'on' : ''}">Anniversaires</button></div>
+  ${UI.giftTab === 'anniv' ? vAnniv() : vNoel()}`;
+function vNoel() {
   const P = S.noel.people, G = S.noel.gifts;
   const ok = G.filter(g => g.status === 'achete').length;
   let h = `<section class="card"><h2>${G.length} cadeau${G.length > 1 ? 'x' : ''} · ${P.length} personne${P.length > 1 ? 's' : ''}</h2>
@@ -696,11 +746,12 @@ function shiftMonth(n) { const m = UI.calMonth; UI.calMonth = new Date(m.getFull
 const PRIO_L = { 1: 'Urgent', 2: 'Normal', 3: 'Un jour' };
 function actionCard(a) {
   const open = UI.actOpen[a.id];
-  return `<div class="act p${a.prio} ${a.done ? 'done' : ''}" id="act-${a.id}">
+  return `<div class="act p${a.prio} ${a.done ? 'done' : ''} ${a.waiting && !a.done ? 'waiting' : ''}" id="act-${a.id}">
     <div class="act-main"><button class="chk ${a.done ? 'on' : ''}" data-act="action-toggle" data-id="${a.id}" aria-label="Terminé"></button>
       <div class="grow" data-act="action-expand" data-id="${a.id}"><div class="label">${esc(a.title)}</div>
-        <div class="meta"><span class="pbadge p${a.prio}">P${a.prio}</span>${dueBadge(a)}${subProg(a)}${a.note ? `<span class="meta">${ic('note', 14, 2)}</span>` : ''}
+        <div class="meta"><span class="pbadge p${a.prio}">P${a.prio}</span>${a.waiting && !a.done ? '<span class="pill grey">En attente</span>' : ''}${dueBadge(a)}${subProg(a)}${a.note ? `<span class="meta">${ic('note', 14, 2)}</span>` : ''}
         <span class="meta">${open ? '▴' : '▾'}</span></div></div>
+      ${a.done ? '' : `<button class="icon wbtn ${a.waiting ? 'on' : ''}" data-act="action-wait" data-id="${a.id}" aria-label="En attente" aria-pressed="${!!a.waiting}">${ic('wait', 18)}</button>`}
       <button class="icon" data-act="action-edit" data-id="${a.id}" aria-label="Modifier">${ic('edit', 18)}</button></div>
     ${open ? `<div class="subs">
       ${a.subs.map(s => `<div class="sub ${s.done ? 'done' : ''}"><button class="chk sm ${s.done ? 'on' : ''}" data-act="sub-toggle" data-id="${a.id}" data-sid="${s.id}"></button>
@@ -941,6 +992,52 @@ ACT['gift-save'] = () => {
   save(); closeSheet(); render();
 };
 ACT['gift-del'] = () => { S.noel.gifts = S.noel.gifts.filter(g => g.id !== sheetCtx.id); save(); closeSheet(); render(); };
+ACT['gift-tab'] = el => { UI.giftTab = el.dataset.v; render(); };
+function bdaySheet(b) {
+  const isNew = !b; const t = today();
+  b = b || { name: '', day: t.getDate(), month: t.getMonth() + 1, year: '' };
+  const opts = (n, cur, lab) => Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${i + 1 === cur ? 'selected' : ''}>${lab ? lab(i) : i + 1}</option>`).join('');
+  openSheet(isNew ? 'Nouvel anniversaire' : 'Modifier l’anniversaire', `
+    <div class="field"><label>Prénom / nom</label><input id="f-name" value="${esc(b.name)}" ${isNew ? 'autofocus' : ''}></div>
+    <div class="field"><label>Date</label><div class="row2"><select id="f-day">${opts(31, b.day)}</select><select id="f-month">${opts(12, b.month, i => MOIS[i])}</select></div></div>
+    <div class="field"><label>Année de naissance (facultatif, pour l’âge)</label><input id="f-year" type="text" inputmode="numeric" maxlength="4" placeholder="ex. 1985" value="${esc(b.year || '')}"></div>
+    <div class="sheet-actions">${!isNew ? '<button class="btn danger" data-act="bday-del">Supprimer</button>' : ''}<button class="btn primary" data-act="bday-save">Enregistrer</button></div>`, { id: b.id });
+}
+ACT['bday-new'] = () => bdaySheet(null);
+ACT['bday-edit'] = (el, id) => bdaySheet(find(S.bdays, id));
+ACT['bday-save'] = () => {
+  const n = val('#f-name'); if (!n) return toast('Indique le prénom');
+  const y = parseInt(val('#f-year'), 10);
+  const d = { name: n, day: +$('#f-day').value, month: +$('#f-month').value, year: y > 1900 && y <= today().getFullYear() ? y : null };
+  if (sheetCtx.id) Object.assign(find(S.bdays, sheetCtx.id), d); else S.bdays.push({ id: uid(), ...d, gifts: [] });
+  save(); closeSheet(); render();
+};
+ACT['bday-del'] = () => {
+  const b = find(S.bdays, sheetCtx.id);
+  if (!confirm(`Supprimer l’anniversaire de ${b.name}${b.gifts.length ? ' et ses idées de cadeaux' : ''} ?`)) return;
+  S.bdays = S.bdays.filter(x => x.id !== b.id); save(); closeSheet(); render();
+};
+ACT['bday-goto'] = () => { UI.giftTab = 'anniv'; go('noel'); };
+function bgiftSheet(b, g) {
+  const isNew = !g; g = g || { title: '', status: 'idee', note: '' };
+  openSheet(isNew ? `Cadeau pour ${b.name}` : 'Modifier le cadeau', `
+    <div class="field"><label>Cadeau</label><input id="f-title" value="${esc(g.title)}" ${isNew ? 'autofocus' : ''}></div>
+    <div class="field"><label>Statut</label>${seg('f-status', GORDER.map(k => [k, GSTAT[k][0]]), g.status)}</div>
+    <div class="field"><label>Note / lien / où l’acheter</label><textarea id="f-note">${esc(g.note)}</textarea></div>
+    <div class="sheet-actions">${!isNew ? '<button class="btn danger" data-act="bgift-del">Supprimer</button>' : ''}<button class="btn primary" data-act="bgift-save">Enregistrer</button></div>`, { id: b.id, gid: g.id });
+}
+ACT['bgift-new'] = (el, id) => bgiftSheet(find(S.bdays, id));
+ACT['bgift-edit'] = (el, id) => { const b = find(S.bdays, id); bgiftSheet(b, find(b.gifts, el.dataset.gid)); };
+function setGiftStatus(b, g, st) { g.status = st; if (st === 'achete') g.boughtFor = g.boughtFor && g.boughtFor >= bdayInfo(b).ds ? g.boughtFor : bdayInfo(b).ds; else delete g.boughtFor; }
+ACT['bgift-save'] = () => {
+  const b = find(S.bdays, sheetCtx.id); const t = val('#f-title'); if (!t) return toast('Indique le cadeau');
+  let g = sheetCtx.gid && find(b.gifts, sheetCtx.gid);
+  if (!g) { g = { id: uid() }; b.gifts.push(g); }
+  g.title = t; g.note = val('#f-note'); setGiftStatus(b, g, $('#f-status').dataset.value);
+  save(); closeSheet(); render();
+};
+ACT['bgift-del'] = () => { const b = find(S.bdays, sheetCtx.id); b.gifts = b.gifts.filter(g => g.id !== sheetCtx.gid); save(); closeSheet(); render(); };
+ACT['bgift-cycle'] = (el, id) => { const b = find(S.bdays, id), g = find(b.gifts, el.dataset.gid); setGiftStatus(b, g, g.status === 'idee' ? 'achete' : 'idee'); save(); render(); };
 ACT['gift-cycle'] = (el, id) => { const g = find(S.noel.gifts, id); g.status = GORDER[(GORDER.indexOf(g.status) + 1) % GORDER.length]; save(); render(); };
 
 /* Régulières */
@@ -1028,18 +1125,23 @@ ACT['toggle-done'] = () => { UI.showDone = !UI.showDone; render(); };
 ACT['clear-done'] = () => { if (!confirm('Effacer définitivement toutes les actions terminées ?')) return; S.actions = S.actions.filter(a => !a.done); save(); render(); };
 ACT['sub-toggle'] = el => { const s = find(find(S.actions, el.dataset.id).subs, el.dataset.sid); s.done = !s.done; save(); render(); };
 ACT['sub-del'] = el => { const a = find(S.actions, el.dataset.id); a.subs = a.subs.filter(s => s.id !== el.dataset.sid); save(); render(); };
+ACT['action-wait'] = (el, id) => {
+  const a = find(S.actions, id); a.waiting = !a.waiting;
+  toast(a.waiting ? 'Action mise en attente' : 'Action reprise'); save(); render();
+};
 ACT['action-edit'] = (el, id) => {
   const a = find(S.actions, id);
   openSheet('Modifier l’action', `
     <div class="field"><label>Action</label><input id="f-title" value="${esc(a.title)}"></div>
     <div class="field"><label>Priorité</label>${seg('f-prio', [[1, '1 · Urgent'], [2, '2 · Normal'], [3, '3 · Un jour']], a.prio)}</div>
     <div class="field"><label>Échéance</label><input id="f-due" type="date" value="${a.due || ''}"></div>
+    <label class="switch" style="margin-bottom:10px"><input type="checkbox" id="f-wait" ${a.waiting ? 'checked' : ''}> En attente</label>
     <div class="field"><label>Note</label><textarea id="f-note">${esc(a.note || '')}</textarea></div>
     <div class="sheet-actions"><button class="btn danger" data-act="action-del">Supprimer</button><button class="btn primary" data-act="action-save">Enregistrer</button></div>`, { id });
 };
 ACT['action-save'] = () => {
   const a = find(S.actions, sheetCtx.id); const t = val('#f-title'); if (!t) return toast('Titre vide');
-  Object.assign(a, { title: t, prio: +$('#f-prio').dataset.value, due: val('#f-due') || null, note: val('#f-note') });
+  Object.assign(a, { title: t, prio: +$('#f-prio').dataset.value, due: val('#f-due') || null, note: val('#f-note'), waiting: $('#f-wait').checked });
   save(); closeSheet(); render();
 };
 ACT['action-del'] = () => { if (!confirm('Supprimer cette action ?')) return; S.actions = S.actions.filter(a => a.id !== sheetCtx.id); save(); closeSheet(); render(); };
