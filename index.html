@@ -76,6 +76,7 @@ nav .badge{position:absolute;top:0;right:-1px;background:var(--danger);color:#ff
 .tag.p1{background:var(--danger-soft);color:var(--danger)}
 .tag.course{background:var(--warn-soft);color:var(--warn)}
 .tag.reg{background:var(--ok-soft);color:var(--ok)}
+.tag.due{background:var(--accent-soft);color:var(--accent)}
 .tag.wait{background:var(--line);color:var(--muted)}
 .bullet.wait{background:var(--dot)}
 .wbtn{opacity:.4}
@@ -283,7 +284,7 @@ textarea{min-height:80px;resize:vertical}
 'use strict';
 /* ============ Base ============ */
 const KEY = 'agenda_perso_data';      // clé distincte de Carnet muscu (même domaine GitHub Pages)
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -535,7 +536,10 @@ const VIEWS = {}, AFTER = {};
 VIEWS.home = () => {
   let h = backupBanner();
   const p1all = shown('actions') ? S.actions.filter(a => !a.done && a.prio === 1).sort(sortActions) : [];
-  const p1 = p1all.filter(a => !a.waiting), p1w = p1all.filter(a => a.waiting);
+  const tsH = ymd(today());
+  const dueAll = shown('actions') ? S.actions.filter(a => !a.done && a.prio !== 1 && a.due && a.due <= tsH).sort(sortActions) : [];
+  const p1 = p1all.filter(a => !a.waiting), p1w = [...p1all, ...dueAll].filter(a => a.waiting);
+  const dueActs = dueAll.filter(a => !a.waiting);
   const cu = shown('courses') ? S.courses.filter(c => !c.done && c.urgent).sort((a, b) => a.added - b.added) : [];
   const regs = shown('regs') ? S.regs.map(r => ({ r, st: regState(r) })).filter(x => x.st.due) : [];
   const actMeta = a => {
@@ -549,6 +553,8 @@ VIEWS.home = () => {
   const rows = [
     ...p1.map(a => `<div class="li" data-act="action-goto" data-id="${a.id}"><span class="bullet p1"></span>
       <div class="grow"><div class="label" style="font-weight:500">${esc(a.title)}</div>${actMeta(a)}</div><span class="tag p1">Action P1</span></div>`),
+    ...dueActs.map(a => `<div class="li" data-act="action-goto" data-id="${a.id}"><span class="bullet" style="background:var(--p${a.prio})"></span>
+      <div class="grow"><div class="label" style="font-weight:500">${esc(a.title)}</div>${actMeta(a)}</div><span class="tag ${a.due < tsH ? 'p1' : 'due'}">${a.due < tsH ? 'En retard' : 'Échéance'}</span></div>`),
     ...cu.map(c => `<div class="li" data-act="goto" data-tab="courses"><span class="bullet course"></span>
       <div class="grow label" style="font-weight:500">${esc(c.name)}${c.qty ? ` <span class="meta" style="font-weight:400">· ${esc(c.qty)}</span>` : ''}</div><span class="tag course">Course</span></div>`),
     ...regs.map(x => `<div class="li" data-act="goto" data-tab="regs"><span class="bullet reg"></span>
@@ -560,15 +566,6 @@ VIEWS.home = () => {
   if (shown('actions') || shown('courses') || shown('regs'))
     h += `<section class="jsec"><div class="jhead"><h2>Aujourd’hui</h2><span class="meta">${nTodo} à faire${p1w.length ? ` · ${p1w.length} en attente` : ''}</span></div>
       ${rows.join('') || '<div class="li empty">Rien à faire aujourd’hui.</div>'}</section>`;
-
-  if (shown('noel')) {
-    const soon = S.bdays.map(b => ({ b, i: bdayInfo(b) })).filter(x => x.i.n <= 14).sort((x, y) => x.i.n - y.i.n);
-    if (soon.length) h += `<div class="vbcard" data-act="bday-goto" style="margin-bottom:22px"><span class="vbic" style="background:var(--accent-soft);color:var(--accent)">${ic('cake', 18, 2)}</span>
-      <div class="grow"><div class="meta" style="font-weight:600">Anniversaire${soon.length > 1 ? 's' : ''} à venir</div>
-      ${soon.map(({ b, i }) => { const bought = bdayGifts(b, i).some(g => g.status === 'achete');
-        return `<div class="label" style="font-weight:500">${esc(b.name)} <span class="meta">· ${inDays(i.n)}${i.n > 1 ? ' (' + fmtDate(i.ds) + ')' : ''} · <span class="${bought ? '' : 'orange'}">${bought ? 'cadeau acheté' : 'cadeau à trouver'}</span></span></div>`; }).join('')}</div>
-      <span class="meta">${ic('chev', 18, 2)}</span></div>`;
-  }
 
   if (shown('cal')) {
     const ev = upcomingEvents(3);
@@ -584,6 +581,15 @@ VIEWS.home = () => {
       <div class="grow"><div class="meta" style="font-weight:600">À rapporter à VB</div>
       <div class="label" style="font-weight:500">${esc(miss.map(v => v.name).join(', '))}</div></div>
       <span class="meta">${ic('chev', 18, 2)}</span></div>`;
+
+  if (shown('noel')) {
+    const soon = S.bdays.map(b => ({ b, i: bdayInfo(b) })).filter(x => x.i.n <= 14).sort((x, y) => x.i.n - y.i.n);
+    if (soon.length) h += `<div class="vbcard" data-act="bday-goto"><span class="vbic" style="background:var(--accent-soft);color:var(--accent)">${ic('cake', 18, 2)}</span>
+      <div class="grow"><div class="meta" style="font-weight:600">Anniversaire${soon.length > 1 ? 's' : ''} à venir</div>
+      ${soon.map(({ b, i }) => { const bought = bdayGifts(b, i).some(g => g.status === 'achete');
+        return `<div class="label" style="font-weight:500">${esc(b.name)} <span class="meta">· ${inDays(i.n)}${i.n > 1 ? ' (' + fmtDate(i.ds) + ')' : ''} · <span class="${bought ? '' : 'orange'}">${bought ? 'cadeau acheté' : 'cadeau à trouver'}</span></span></div>`; }).join('')}</div>
+      <span class="meta">${ic('chev', 18, 2)}</span></div>`;
+  }
   return h;
 };
 
